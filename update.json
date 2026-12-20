@@ -1,5 +1,5 @@
 {
   "version": "2.5",
   "url": "https://github.com/shuke-bio/citation-helper/releases/latest",
-  "notes": "v2.5：关于窗口的「检查更新」已接入更新源，可直接识别新版本并跳转下载页。"
+  "notes": "v2.5：支持几十条混合格式参考文献一次粘贴拆条，中文/英文分组排序，中文刊名规则可配置，界面视觉升级。"
 }
