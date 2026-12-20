@@ -35,7 +35,7 @@ from .dialogs import QProgressBarLite, SimpleInputDialog, TagEditDialog
 from .edit_dialog import EditDialog
 from .theme import PALETTES, GROUP_TINTS, build_qss
 from .widgets import Card, DropZone, PasteZone
-from .worker import ImportWorker
+from .worker import ImportWorker, TextImportWorker
 
 APP_NAME = "文献引用助手"
 APP_VERSION = "2.5"
@@ -152,7 +152,7 @@ class MainWindow(QMainWindow):
         self.lib = TemplateLibrary()
         self.refs: list[Reference] = []
         self.uid_seq = 0
-        self.worker: ImportWorker | None = None
+        self.worker: ImportWorker | TextImportWorker | None = None
         self.current_template_id = self.lib.items[0]["id"] if self.lib.items else ""
         self._pending_select_uid: str | None = None
 
@@ -181,8 +181,8 @@ class MainWindow(QMainWindow):
         root.setObjectName("Root")
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
-        outer.setContentsMargins(16, 12, 16, 10)
-        outer.setSpacing(10)
+        outer.setContentsMargins(18, 14, 18, 12)
+        outer.setSpacing(12)
 
         header = self._build_header()
         outer.addWidget(header)
@@ -202,7 +202,7 @@ class MainWindow(QMainWindow):
         self._sync_shadows()
 
         self.status = QLabel("拖入 PDF 或 RIS 开始；也可以直接选一个期刊格式看看示例。")
-        self.status.setObjectName("SectionHint")
+        self.status.setObjectName("StatusText")
         outer.addWidget(self.status)
 
         self.setAcceptDrops(True)
@@ -211,8 +211,8 @@ class MainWindow(QMainWindow):
         hero = QFrame()
         hero.setObjectName("Hero")
         lay = QHBoxLayout(hero)
-        lay.setContentsMargins(16, 12, 14, 12)
-        lay.setSpacing(13)
+        lay.setContentsMargins(18, 14, 16, 14)
+        lay.setSpacing(14)
 
         mark = QLabel()
         mark.setObjectName("LogoImg")
@@ -236,6 +236,12 @@ class MainWindow(QMainWindow):
         lay.addLayout(col)
         lay.addStretch(1)
 
+        actions = QFrame()
+        actions.setObjectName("HeroActions")
+        act = QHBoxLayout(actions)
+        act.setContentsMargins(4, 4, 4, 4)
+        act.setSpacing(2)
+
         self.btn_theme = QPushButton("深色")
         self.btn_theme.setObjectName("Ghost")
         self.btn_theme.setToolTip("切换浅色/深色主题")
@@ -249,9 +255,10 @@ class MainWindow(QMainWindow):
         self.btn_about.setObjectName("Ghost")
         self.btn_about.clicked.connect(self._show_about)
 
-        lay.addWidget(self.btn_theme)
-        lay.addWidget(self.btn_help)
-        lay.addWidget(self.btn_about)
+        act.addWidget(self.btn_theme)
+        act.addWidget(self.btn_help)
+        act.addWidget(self.btn_about)
+        lay.addWidget(actions)
         return hero
 
     # ---------------- 左栏
@@ -260,8 +267,8 @@ class MainWindow(QMainWindow):
         card.setMinimumWidth(330)
         card.setMaximumWidth(460)
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(12, 12, 12, 12)
-        lay.setSpacing(8)
+        lay.setContentsMargins(14, 14, 14, 12)
+        lay.setSpacing(10)
 
         head = QHBoxLayout()
         t = QLabel("文献")
@@ -330,8 +337,8 @@ class MainWindow(QMainWindow):
     def _build_format_card(self) -> QWidget:
         card = Card()
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(14, 12, 14, 12)
-        lay.setSpacing(8)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(10)
 
         head = QHBoxLayout()
         t = QLabel("引用格式")
@@ -419,8 +426,8 @@ class MainWindow(QMainWindow):
     def _build_preview_card(self) -> QWidget:
         card = Card()
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(14, 12, 14, 12)
-        lay.setSpacing(8)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(10)
 
         head = QHBoxLayout()
         t = QLabel("生成结果")
@@ -439,6 +446,9 @@ class MainWindow(QMainWindow):
         self.combo_sort = QComboBox()
         self.combo_sort.addItem("按导入顺序", "input")
         self.combo_sort.addItem("按第一作者", "author")
+        self.combo_sort.addItem("中文在前·英文在后", "cn_first")
+        self.combo_sort.addItem("英文在前·中文在后", "en_first")
+        self.combo_sort.addItem("全部按第一作者拼音/字母", "author_pinyin")
         self.combo_sort.addItem("按年份", "year")
         self.combo_sort.addItem("按标题", "title")
         self.combo_sort.currentIndexChanged.connect(lambda _: self._refresh_preview())
@@ -448,6 +458,13 @@ class MainWindow(QMainWindow):
         self.chk_italic.setChecked(True)
         self.chk_italic.stateChanged.connect(lambda _: self._on_italic_toggle())
         head.addWidget(self.chk_italic)
+
+        self.chk_cn_abbr = QCheckBox("中文刊名用英文缩写")
+        self.chk_cn_abbr.setChecked(False)
+        self.chk_cn_abbr.setToolTip("默认中文期刊始终输出中文全称；勾选后，仅在「期刊缩写」标签下输出英文缩写，"
+                                    "没有英文缩写的中文刊仍保留中文全称")
+        self.chk_cn_abbr.stateChanged.connect(lambda _: self._refresh_preview())
+        head.addWidget(self.chk_cn_abbr)
         lay.addLayout(head)
 
         self.preview = QTextEdit()
@@ -486,8 +503,8 @@ class MainWindow(QMainWindow):
             eff = w.graphicsEffect()
             if not isinstance(eff, QGraphicsDropShadowEffect):
                 eff = QGraphicsDropShadowEffect(w)
-                eff.setBlurRadius(26)
-                eff.setOffset(0, 4)
+                eff.setBlurRadius(32)
+                eff.setOffset(0, 6)
                 w.setGraphicsEffect(eff)
             col = QColor(c["shadow"])
             col.setAlpha(c["shadow_alpha"])
@@ -866,29 +883,44 @@ class MainWindow(QMainWindow):
     def _paste_import(self):
         text, ok = QInputDialog.getMultiLineText(
             self, "粘贴识别",
-            "支持三种内容，可一次多条：\n"
+            "可一次粘贴多条，支持整篇参考文献列表（几种格式混排也行）：\n"
+            "• 参考文献列表：APA、国标 GB/T 7714、作者-年制（Plant 等）、"
+            "PubMed NLM 引文，逐条粘贴整段文字即可\n"
             "• DOI：每行一个（10.xxxx/...），自动取权威题录\n"
-            "• 文献题目：每行一条，自动联网检索\n"
-            "• PubMed NLM 引文：PubMed 页面 Cite 弹窗 Format 选 NLM 后 Copy 的整段文字")
+            "• 文献题目：每行一条，自动联网检索")
         if ok and text.strip():
             self._import_text(text)
 
     def _import_text(self, text: str):
-        from core.pipeline import build_from_text
+        if not (text or "").strip():
+            return
+        if self.worker and self.worker.isRunning():
+            self._status("上一批还在解析，稍等一下")
+            return
+        self.status.setText("正在识别粘贴内容…")
+        self.progress.start(1)
+        self.worker = TextImportWorker(text, use_network=True, workers=6)
+        self.worker.count_ready.connect(self._on_text_count)
+        self.worker.progress.connect(self._on_progress)
+        self.worker.finished_all.connect(self._on_text_done)
+        self.worker.start()
 
-        def _one(ref: Reference):
-            self._on_one(ref)
-            QApplication.processEvents()
+    def _on_text_count(self, total: int):
+        self.progress.start(total)
+        self.status.setText(f"正在识别 {total} 条（DOI / 题目需联网，请稍候）…")
 
-        self.status.setText("正在识别粘贴内容（DOI / 题目需联网）…")
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            refs, failures = build_from_text(text, use_network=True, on_item=_one)
-        finally:
-            QApplication.restoreOverrideCursor()
+    def _on_text_done(self, refs: list[Reference], failures: list[str]):
+        self.progress.stop()
+        for ref in refs:
+            self.uid_seq += 1
+            ref.uid = f"r{self.uid_seq}"
+            self.refs.append(ref)
+        self.refs, removed = dedupe(self.refs)
         self._rebuild_list()
         self._refresh_preview()
         msg = f"识别导入 {len(refs)} 条"
+        if removed:
+            msg += f"（自动去掉 {removed} 条重复）"
         if failures:
             msg += f"，{len(failures)} 条未识别"
         self._status(msg)
@@ -896,7 +928,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self, "未识别内容",
                 "以下内容未能识别，可检查 DOI / 题目是否完整，或改用 NLM 引文：\n\n"
-                + "\n".join(failures[:10]))
+                + "\n".join(f[:120] for f in failures[:10]))
 
     def _edit_selected(self):
         ref = self._selected_ref()
@@ -936,7 +968,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ 预览
     def _output_options(self) -> OutputOptions:
         return OutputOptions(italic_journal=self.chk_italic.isChecked(),
-                             blank_line_between=False)
+                             blank_line_between=False,
+                             cn_journal_abbr=self.chk_cn_abbr.isChecked())
 
     def _render_lines(self) -> list[str]:
         if not self.refs:

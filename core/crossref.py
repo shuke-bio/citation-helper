@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import difflib
+import html
 import json
 import re
 import threading
@@ -18,35 +19,63 @@ UA = "CiteForge/1.0 (desktop reference builder; mailto:citeforge@example.com)"
 
 _lock = threading.Lock()
 _last_call = [0.0]
-MIN_INTERVAL = 0.32         # 秒，Crossref 礼貌速率（多线程共享此间隔）
+_pause_until = [0.0]        # 收到 429 后全体线程一起冷静到该时刻
+MIN_INTERVAL = 0.45         # 秒，Crossref 礼貌速率（多线程共享此间隔）
+RETRY_CODES = (429, 500, 502, 503, 504)
 
 
-def _request(url: str, timeout: int = 25, retries: int = 4) -> dict | None:
+def _throttle() -> None:
+    with _lock:
+        now = time.time()
+        wait = max(_last_call[0] + MIN_INTERVAL, _pause_until[0]) - now
+        if wait > 0:
+            time.sleep(min(wait, 15.0))
+        _last_call[0] = time.time()
+
+
+def _request(url: str, timeout: int = 25, retries: int = 6) -> dict | None:
     for attempt in range(retries):
-        with _lock:
-            gap = time.time() - _last_call[0]
-            if gap < MIN_INTERVAL:
-                time.sleep(MIN_INTERVAL - gap)
-            _last_call[0] = time.time()
+        _throttle()
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8", "replace"))
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504):
-                time.sleep(1.5 * (attempt + 1))
-                continue
             if e.code == 404:
                 return None
-            raise
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+            if e.code not in RETRY_CODES:
+                return None
+            delay = min(8.0, 0.8 * (2 ** attempt))
+            try:
+                ra = (e.headers or {}).get("Retry-After")
+                if ra and str(ra).strip().replace(".", "", 1).isdigit():
+                    delay = max(delay, min(float(ra), 10.0))
+            except Exception:
+                pass
+            delay += 0.15 * ((attempt * 7) % 5)      # 简单错峰，避免线程同时重试
+            if e.code == 429:
+                # 被限流：所有线程一起暂停，而不是各自继续挤
+                with _lock:
+                    _pause_until[0] = max(_pause_until[0], time.time() + delay)
+            else:
+                time.sleep(delay)
+            continue
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError,
+                ConnectionError, OSError):
             time.sleep(1.0 * (attempt + 1))
             continue
     return None
 
 
 def _clean_name(s: str) -> str:
-    return re.sub(r"\s+", " ", (s or "").replace("\u00ad", "")).strip()
+    return re.sub(r"\s+", " ", html.unescape(s or "").replace("\u00ad", "")).strip()
+
+
+def _clean_text(s: str) -> str:
+    """去 HTML 标签 + 反转义实体（Crossref 的标题/刊名里常有 &amp; 等）。"""
+    s = html.unescape(s or "")
+    s = re.sub(r"<[^>]+>", "", s)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def _parse_authors(msg: dict) -> list[Author]:
@@ -88,6 +117,11 @@ TYPE_MAP = {
     "dissertation": "D",
     "report": "R",
     "posted-content": "P",
+    "edited-book": "M",
+    "reference-book": "M",
+    "book-part": "C",
+    "book-section": "C",
+    "proceedings": "C",
 }
 
 
@@ -102,10 +136,16 @@ def to_reference(msg: dict) -> Reference:
             pfirst, plast = pfirst.strip(), plast.strip()
         else:
             pfirst = page.strip()
-    journal = _first(msg.get("container-title"))
-    abbr = _first(msg.get("short-container-title"))
+    journal = _clean_text(_first(msg.get("container-title")))
+    abbr = _clean_text(_first(msg.get("short-container-title")))
+    title = _clean_text(_first(msg.get("title")))
+    subs = msg.get("subtitle") or []
+    if isinstance(subs, list) and subs:
+        sub = _clean_text(_first(subs))
+        if sub and sub.lower() not in title.lower():
+            title = f"{title}: {sub}" if title else sub
     ref = Reference(
-        title=re.sub(r"<[^>]+>", "", _first(msg.get("title"))).strip(),
+        title=title,
         authors=_parse_authors(msg),
         journal=journal,
         journal_abbr=abbreviate_journal(journal, abbr),
@@ -153,7 +193,7 @@ def search_by_title(title: str, author: str = "", year: str = "") -> Reference |
     if author:
         q += " " + author.split()[-1]
     url = (f"{API}?query.bibliographic={urllib.parse.quote(q)}&rows=5"
-           f"&select=DOI,title,author,container-title,short-container-title,volume,issue,page,"
+           f"&select=DOI,title,subtitle,author,container-title,short-container-title,volume,issue,page,"
            f"article-number,published,published-print,issued,type,publisher")
     msg = _request(url)
     if not msg:

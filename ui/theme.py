@@ -9,44 +9,44 @@ from __future__ import annotations
 
 PALETTES = {
     "light": {
-        "bg": "#F4F6FB",
+        "bg": "#F2F4F9",
         "panel": "#FFFFFF",
-        "panel_alt": "#F7F9FD",
-        "panel_soft": "#EDF1FA",
-        "border": "#E4E9F2",
-        "border_strong": "#CFD8E8",
-        "text": "#161A23",
-        "text_muted": "#667085",
-        "text_faint": "#98A2B3",
-        "primary": "#2F6BFF",
-        "primary_hover": "#1E5AF0",
-        "primary_press": "#1849CC",
-        "primary_soft": "#EAF1FF",
+        "panel_alt": "#F8FAFD",
+        "panel_soft": "#EDF1F8",
+        "border": "#E5E9F2",
+        "border_strong": "#D3DBE9",
+        "text": "#141821",
+        "text_muted": "#5D6B82",
+        "text_faint": "#94A0B4",
+        "primary": "#2E5BFF",
+        "primary_hover": "#1F49E8",
+        "primary_press": "#1838C4",
+        "primary_soft": "#EBF0FF",
         "success": "#0E7C4A",
         "success_soft": "#E7F7EE",
         "warning": "#A15C00",
         "warning_soft": "#FFF4E5",
         "danger": "#C42B2B",
         "danger_soft": "#FDECEC",
-        "shadow": "#0F172A",
-        "shadow_alpha": 26,
+        "shadow": "#1B2A4A",
+        "shadow_alpha": 18,
         "hero_from": "#FFFFFF",
-        "hero_to": "#FBFCFF",
+        "hero_to": "#F3F6FF",
     },
     "dark": {
-        "bg": "#0B0E14",
-        "panel": "#141922",
-        "panel_alt": "#182030",
-        "panel_soft": "#1D2534",
-        "border": "#232B3A",
-        "border_strong": "#333D4F",
+        "bg": "#0C1017",
+        "panel": "#151B25",
+        "panel_alt": "#1A2230",
+        "panel_soft": "#1F2837",
+        "border": "#252E3D",
+        "border_strong": "#354055",
         "text": "#E9EDF5",
         "text_muted": "#9BA6B8",
         "text_faint": "#6C7686",
-        "primary": "#5B9DFF",
-        "primary_hover": "#7AB1FF",
-        "primary_press": "#4485E6",
-        "primary_soft": "#182642",
+        "primary": "#6E97FF",
+        "primary_hover": "#8AACFF",
+        "primary_press": "#4C7BE8",
+        "primary_soft": "#1A2846",
         "success": "#3DD68C",
         "success_soft": "#12271D",
         "warning": "#F0B429",
@@ -113,8 +113,8 @@ QDialogButtonBox QPushButton {{
 
 /* ---------- 文字层级 ---------- */
 #AppTitle {{
-    font-size: 22px;
-    font-weight: 700;
+    font-size: 23px;
+    font-weight: 800;
     color: {c['text']};
 }}
 #AppSubtitle {{
@@ -145,17 +145,17 @@ QDialogButtonBox QPushButton {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
                 stop:0 {c['hero_from']}, stop:1 {c['hero_to']});
     border: 1px solid {c['border']};
-    border-radius: 14px;
+    border-radius: 16px;
 }}
 #Card {{
     background: {c['panel']};
     border: 1px solid {c['border']};
-    border-radius: 14px;
+    border-radius: 16px;
 }}
 #CardSoft {{
     background: {c['panel_alt']};
     border: 1px solid {c['border']};
-    border-radius: 12px;
+    border-radius: 14px;
 }}
 #Divider {{
     background: {c['border']};
@@ -194,12 +194,23 @@ QDialogButtonBox QPushButton {{
     max-height: 38px;
 }}
 
+#HeroActions {{
+    background: {c['panel_alt']};
+    border: 1px solid {c['border']};
+    border-radius: 12px;
+}}
+#StatusText {{
+    font-size: 12px;
+    color: {c['text_faint']};
+    padding-left: 2px;
+}}
+
 /* ---------- 按钮 ---------- */
 QPushButton {{
     background: {c['panel_alt']};
     border: 1px solid {c['border_strong']};
-    border-radius: 9px;
-    padding: 7px 15px;
+    border-radius: 10px;
+    padding: 7px 16px;
     color: {c['text']};
     font-weight: 500;
 }}
@@ -239,8 +250,9 @@ QPushButton#Primary:disabled {{
 QPushButton#Ghost {{
     background: transparent;
     border: 1px solid transparent;
+    border-radius: 9px;
     color: {c['text_muted']};
-    padding: 5px 10px;
+    padding: 6px 11px;
 }}
 QPushButton#Ghost:hover {{
     background: {c['primary_soft']};
@@ -261,8 +273,8 @@ QPushButton#IconBtn:hover {{
 QPushButton#ChipBtn {{
     background: {c['panel']};
     border: 1px solid {c['border_strong']};
-    border-radius: 14px;
-    padding: 5px 13px;
+    border-radius: 15px;
+    padding: 5px 14px;
     font-size: 13px;
     color: {c['text_muted']};
 }}
@@ -276,8 +288,8 @@ QPushButton#ChipBtn:hover {{
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QComboBox {{
     background: {c['panel']};
     border: 1px solid {c['border_strong']};
-    border-radius: 9px;
-    padding: 6px 9px;
+    border-radius: 10px;
+    padding: 6px 10px;
     selection-background-color: {c['primary']};
     selection-color: #FFFFFF;
 }}
@@ -287,10 +299,10 @@ QLineEdit:hover, QComboBox:hover, QSpinBox:hover {{
 QTextEdit#Preview {{
     background: {c['panel_alt']};
     border: 1px solid {c['border']};
-    border-radius: 12px;
-    padding: 6px;
+    border-radius: 14px;
+    padding: 8px;
     font-size: 14px;
-    line-height: 160%;
+    line-height: 165%;
 }}
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QComboBox:focus {{
     border-color: {c['primary']};
@@ -337,9 +349,9 @@ QListWidget {{
 QListWidget::item {{
     background: {c['panel_alt']};
     border: 1px solid {c['border']};
-    border-radius: 10px;
-    margin: 3px 2px;
-    padding: 9px 11px;
+    border-radius: 12px;
+    margin: 4px 2px;
+    padding: 10px 12px;
     color: {c['text']};
 }}
 QListWidget::item:hover {{
@@ -373,15 +385,15 @@ QListWidget#TagLib::item:hover {{
 QListWidget#TagFlow {{
     background: {c['panel_alt']};
     border: 1px solid {c['border']};
-    border-radius: 12px;
-    padding: 4px;
+    border-radius: 14px;
+    padding: 6px;
 }}
 QListWidget#TagFlow::item {{
     background: {c['panel']};
     border: 1px solid {c['border_strong']};
-    border-radius: 8px;
+    border-radius: 10px;
     margin: 3px;
-    padding: 6px 11px;
+    padding: 6px 12px;
     font-size: 13px;
 }}
 QListWidget#TagFlow::item:hover {{
@@ -420,13 +432,13 @@ QTableWidget::item {{
 /* ---------- 滚动条 ---------- */
 QScrollBar:vertical {{
     background: transparent;
-    width: 10px;
-    margin: 2px;
+    width: 9px;
+    margin: 3px 2px 3px 2px;
 }}
 QScrollBar::handle:vertical {{
     background: {c['border_strong']};
     border-radius: 4px;
-    min-height: 26px;
+    min-height: 30px;
 }}
 QScrollBar::handle:vertical:hover {{
     background: {c['text_faint']};
@@ -436,13 +448,13 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
 }}
 QScrollBar:horizontal {{
     background: transparent;
-    height: 10px;
-    margin: 2px;
+    height: 9px;
+    margin: 2px 3px 2px 3px;
 }}
 QScrollBar::handle:horizontal {{
     background: {c['border_strong']};
     border-radius: 4px;
-    min-width: 26px;
+    min-width: 30px;
 }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
     width: 0px;

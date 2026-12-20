@@ -27,3 +27,29 @@ def fetch_biblio(doi: str) -> dict:
         return data.get("biblio") or {}
     except Exception:
         return {}
+
+
+def fill_pages(ref) -> None:
+    """Crossref 缺终止页/页码时，用 OpenAlex 的 biblio 权威补全（只补空缺，不覆盖）。"""
+    if ref.page_first and ref.page_last:
+        return
+    if not ref.doi:
+        return
+    b = fetch_biblio(ref.doi)
+    if not ref.volume and (b.get("volume") or ""):
+        ref.volume = str(b["volume"])
+    if not ref.issue and (b.get("issue") or ""):
+        ref.issue = str(b["issue"])
+    first = (b.get("first_page") or "").strip()
+    last = (b.get("last_page") or "").strip()
+    if not first:
+        return
+    if first == last:
+        # 电子刊文章号（如 e16180、26），不是页码范围
+        if not ref.page_first and not ref.article_number:
+            ref.article_number = first
+        return
+    if not ref.page_first:
+        ref.page_first = first
+    if not ref.page_last and last:
+        ref.page_last = last

@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
-from . import crossref, openalex, nlm
+from . import crossref, openalex, nlm, textparse
 from .models import Author, Reference
 from .pdfmeta import read_pdf
 from .ris import load_reference_file
@@ -120,13 +120,22 @@ def _ref_from_guess(info) -> Reference:
     return ref.clean()
 
 
+def _text_preview(rec: str, n: int = 34) -> str:
+    s = re.sub(r"\s+", " ", rec or "").strip()
+    return s if len(s) <= n else s[:n].rstrip() + "…"
+
+
 def build_from_text(text: str, use_network: bool = True,
                     on_item: Callable[[Reference], None] | None = None,
-                    should_stop: Callable[[], bool] | None = None
-                    ) -> tuple[list[Reference], list[str]]:
-    """识别粘贴的文本：PubMed NLM 引文（本地解析）或逐行 DOI / 题目（联网检索）。
+                    should_stop: Callable[[], bool] | None = None,
+                    on_progress: Callable[[int, int, str], None] | None = None,
+                    workers: int = 6,
+                    title_search: bool = True) -> tuple[list[Reference], list[str]]:
+    """识别粘贴的文本：整篇参考文献列表一次粘贴多条（APA / 国标 GB/T 7714 /
+    作者-年制 / PubMed NLM 可混排），也支持逐行粘贴 DOI / 题目。
 
-    返回 (文献列表, 未识别的行)。检索不到的行原样返回，不编造题录。
+    每条先做本地结构化解析，再按需用 Crossref 取权威题录（多线程并发）。
+    返回 (按输入顺序排列的文献列表, 未识别的条目)。检索不到的不编造题录。
     """
     text = (text or "").strip()
     refs: list[Reference] = []
@@ -134,32 +143,63 @@ def build_from_text(text: str, use_network: bool = True,
     if not text:
         return refs, failures
 
-    if nlm.looks_like_nlm(text):
-        rs = nlm.parse_nlm(text)
-        if rs:
-            for r in rs:
+    records = textparse.split_records(text)
+    total = len(records)
+    if not total:
+        return refs, failures
+
+    def _work(rec: str):
+        if use_network:
+            return textparse.process_record(rec, use_network=True, title_search=title_search)
+        return textparse.process_record(rec, use_network=False)
+
+    if not use_network or workers <= 1:
+        done = 0
+        for rec in records:
+            if should_stop and should_stop():
+                break
+            try:
+                r = _work(rec)
+            except Exception:
+                r = None
+            done += 1
+            if r:
                 refs.append(r)
                 if on_item:
                     on_item(r)
-            return refs, failures
+            else:
+                failures.append(rec)
+            if on_progress:
+                on_progress(done, total, _text_preview(rec))
+        return refs, failures
 
-    lines = [l.strip() for l in text.splitlines() if l.strip()]
-    for line in lines:
-        if should_stop and should_stop():
-            break
-        r = None
-        if use_network:
-            m = re.search(r"(10\.\d{4,9}/\S+)", line)
-            if m:
-                r = crossref.lookup_doi(m.group(1).rstrip("."))
-            elif len(line) >= 12:
-                r = crossref.search_by_title(line)
-        if r:
-            refs.append(r)
-            if on_item:
-                on_item(r)
-        else:
-            failures.append(line)
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    order: dict[int, Reference] = {}
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        futures = {ex.submit(_work, rec): i for i, rec in enumerate(records)}
+        done = 0
+        for fut in as_completed(futures):
+            idx = futures[fut]
+            rec = records[idx]
+            try:
+                r = fut.result()
+            except Exception:
+                r = None
+            done += 1
+            if r:
+                order[idx] = r
+                if on_item:
+                    on_item(r)
+            else:
+                failures.append(rec)
+            if on_progress:
+                on_progress(done, total, _text_preview(rec))
+            if should_stop and should_stop():
+                for f in futures:
+                    f.cancel()
+                break
+    refs = [order[i] for i in sorted(order)]
     return refs, failures
 
 
@@ -225,28 +265,7 @@ def build_reference(path: str, opt: BuildOptions | None = None) -> Reference:
 
 def _fill_pages_from_openalex(ref: Reference) -> None:
     """Crossref 缺终止页/页码时，用 OpenAlex 的 biblio 权威补全（只补空缺，不覆盖）。"""
-    if ref.page_first and ref.page_last:
-        return
-    if not ref.doi:
-        return
-    b = openalex.fetch_biblio(ref.doi)
-    if not ref.volume and (b.get("volume") or ""):
-        ref.volume = str(b["volume"])
-    if not ref.issue and (b.get("issue") or ""):
-        ref.issue = str(b["issue"])
-    first = (b.get("first_page") or "").strip()
-    last = (b.get("last_page") or "").strip()
-    if not first:
-        return
-    if first == last:
-        # 电子刊文章号（如 e16180、26），不是页码范围
-        if not ref.page_first and not ref.article_number:
-            ref.article_number = first
-        return
-    if not ref.page_first:
-        ref.page_first = first
-    if not ref.page_last and last:
-        ref.page_last = last
+    openalex.fill_pages(ref)
 
 
 def _merge_cn_page(ref: Reference, local: Reference) -> None:

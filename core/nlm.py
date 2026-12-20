@@ -17,6 +17,7 @@ MONTHS = {m: i for i, m in enumerate(
      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
 
 PMID_RE = re.compile(r"\bPMID:\s*(\d+)\.?", re.I)
+PMCID_RE = re.compile(r"\bPMCID:\s*(PMC\d+)\.?", re.I)
 DOI_RE = re.compile(r"\bdoi:\s*(10\.[^\s]+)", re.I)
 EPUB_RE = re.compile(r"\bEpub(?:\s+ahead\s+of\s+print|\s+\d{4}(?:\s+[A-Za-z]{3,9}(?:\s+\d{1,2})?)?)?\.?", re.I)
 
@@ -99,11 +100,12 @@ def parse_one(record: str) -> Reference | None:
     m = PMID_RE.search(text)
     if m:
         pmid = m.group(1)
-    # 去掉 DOI / PMID / Epub 段，留下 作者. 标题. 出处
+    # 去掉 DOI / PMID / PMCID / Epub 段，留下 作者. 标题. 出处
     body = DOI_RE.sub(" ", text)
     body = PMID_RE.sub(" ", body)
+    body = PMCID_RE.sub(" ", body)
     body = EPUB_RE.sub(" ", body)
-    body = re.sub(r"\s+", " ", body).strip().rstrip(".").strip()
+    body = re.sub(r"\s+", " ", body).strip(" .;,。；，").strip()
 
     sm = SOURCE_RE.search(body)
     if not sm:

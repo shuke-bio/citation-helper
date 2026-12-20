@@ -16,6 +16,7 @@ class OutputOptions:
     blank_line_between: bool = False  # 条目间空行
     hanging: bool = False             # 是否输出悬挂缩进提示（仅界面预览用）
     date_format: str = "iso"
+    cn_journal_abbr: bool = False  # 勾选后：中文期刊在「期刊缩写」标签下输出英文缩写
 
 
 def _apply_auto_style(template: list[dict], opt: OutputOptions) -> list[dict]:
@@ -38,7 +39,8 @@ def render_ref(ref: Reference, template: list[dict], style: AuthorStyle,
     if tpl_options and tpl_options.get("italic_journal") is False:
         opt = replace(opt, italic_journal=False)
     ctx = RenderContext(author_style=style, index=index, total=total,
-                        authors_n=authors_n, date_format=opt.date_format)
+                        authors_n=authors_n, date_format=opt.date_format,
+                        cn_journal_abbr=opt.cn_journal_abbr)
     return render_template(_apply_auto_style(template, opt), ref, ctx)
 
 
@@ -126,28 +128,104 @@ def to_plain(lines: list[str]) -> str:
 
 
 # ---------------- 排序 / 去重 ----------------
+def _has_han(s: str) -> bool:
+    return bool(re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]", s or ""))
+
+
+def _is_chinese_ref(r: Reference) -> bool:
+    """中文文献判定：题名含汉字即算中文（中文刊的英文摘要不算中文文献）。"""
+    return r.language == "zh" or _has_han(r.title) or _has_han(r.journal)
+
+
+def _year_key(r: Reference) -> str:
+    return r.year or "9999"
+
+
+def _family_key(r: Reference) -> str:
+    family = (r.first_author.family if r.first_author else "").lower()
+    # 机构作者常带 "(FAO)" 等缩写，排序时去掉括号避免被排到字母序列之外
+    return re.sub(r"[()（）]", "", family).strip()
+
+
+def _pinyin_key(name: str) -> str:
+    """中文姓名转拼音排序键（王才林→wangcailin，巫明明→wumingming）。
+    按姓+名逐字拼接比较，与「中文按姓氏笔画/拼音」的常用顺序一致。
+    缺 pypinyin 时退回 Unicode。"""
+    name = (name or "").strip()
+    if not name:
+        return ""
+    try:
+        from pypinyin import Style, lazy_pinyin
+        return "".join(lazy_pinyin(name, style=Style.NORMAL,
+                                   neutral_tone_with_five=True, errors="default")).lower()
+    except Exception:
+        return name.lower()
+
+
 def sort_refs(refs: list[Reference], mode: str = "input") -> list[Reference]:
     if mode == "author":
-        return sorted(refs, key=lambda r: ((r.first_author.family if r.first_author else "").lower(),
-                                           r.year))
+        return sorted(refs, key=lambda r: (_family_key(r), _year_key(r)))
+    if mode == "author_pinyin":
+        # 全部第一作者按拼音/字母混排（王=Wang、巫=Wu，与 Wang 同序列比较）
+        return sorted(refs, key=lambda r: (_pinyin_key(_family_key(r)), _year_key(r)))
+    if mode == "cn_first":
+        # 中文文献在前、英文在后；中文组按第一作者姓名拼音，英文组按第一作者姓氏字母，
+        # 同作者再按年份，同年保持原顺序。
+        return sorted(refs, key=lambda r: (
+            0 if _is_chinese_ref(r) else 1,
+            _pinyin_key(_family_key(r)) if _is_chinese_ref(r) else _family_key(r),
+            _year_key(r)))
+    if mode == "en_first":
+        # 英文文献在前、中文在后，组内规则同上
+        return sorted(refs, key=lambda r: (
+            1 if _is_chinese_ref(r) else 0,
+            _pinyin_key(_family_key(r)) if _is_chinese_ref(r) else _family_key(r),
+            _year_key(r)))
     if mode == "year":
-        return sorted(refs, key=lambda r: (r.year or "9999", (r.first_author.family if r.first_author else "").lower()))
+        return sorted(refs, key=lambda r: (_year_key(r), _family_key(r)))
     if mode == "title":
         return sorted(refs, key=lambda r: (r.title or "").lower())
     return list(refs)
 
 
+def _ref_score(r: Reference) -> tuple:
+    """去重时保留信息更全的那条：有 DOI / 权威来源 / 高置信度 / 字段齐全优先。"""
+    filled = sum(1 for f in ("title", "journal", "year", "volume", "issue",
+                             "page_first", "page_last", "article_number", "doi")
+                 if getattr(r, f, ""))
+    return (1 if r.doi else 0, 1 if r.source == "crossref" else 0,
+            1 if r.confidence == "high" else 0, filled)
+
+
 def dedupe(refs: list[Reference]) -> tuple[list[Reference], int]:
-    seen: set[str] = set()
-    out = []
+    """DOI 与规范化题名双键去重：一条有 DOI、另一条没 DOI 也能识别为重复。"""
+    seen_doi: dict[str, int] = {}
+    seen_title: dict[str, int] = {}
+    out: list[Reference] = []
     removed = 0
     for r in refs:
-        key = (r.doi.lower() if r.doi else
-               re.sub(r"\W+", "", (r.title or "").lower())[:60])
-        if key and key in seen:
+        dkey = (r.doi or "").strip().lower()
+        tkey = re.sub(r"\W+", "", (r.title or "").lower())[:60]
+        idx = seen_doi.get(dkey) if dkey else None
+        if idx is None and tkey:
+            idx = seen_title.get(tkey)
+        if idx is not None:
             removed += 1
+            if _ref_score(r) > _ref_score(out[idx]):
+                out[idx] = r          # 同一条文献保留信息更全的版本（位置不变）
+            # 当前条和保留条的键都指向同一位置，处理后续链式重复
+            for rr in (r, out[idx]):
+                dk = (rr.doi or "").strip().lower()
+                tk = re.sub(r"\W+", "", (rr.title or "").lower())[:60]
+                if dk:
+                    seen_doi[dk] = idx
+                if tk:
+                    seen_title[tk] = idx
             continue
-        if key:
-            seen.add(key)
+        idx = len(out)
         out.append(r)
+        if dkey:
+            seen_doi[dkey] = idx
+        if tkey:
+            seen_title[tkey] = idx
     return out, removed

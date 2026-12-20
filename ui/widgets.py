@@ -48,14 +48,14 @@ class DropZone(QFrame):
         from .theme import PALETTES
         c = PALETTES.get(mode, PALETTES["light"])
         border = c["primary"] if self._hover else c["border_strong"]
-        bg = c["primary_soft"] if self._hover else "transparent"
+        bg = c["primary_soft"] if self._hover else c["panel_alt"]
         self.setStyleSheet(
-            f"#DropZone {{ border: 1.5px dashed {border}; border-radius: 10px;"
+            f"#DropZone {{ border: 1.5px dashed {border}; border-radius: 12px;"
             f" background: {bg}; }}"
         )
-        self.icon.setStyleSheet(f"font-size: 20px; font-weight: 600; color: {c['primary']};")
+        self.icon.setStyleSheet(f"font-size: 22px; font-weight: 600; color: {c['primary']};")
         self.title.setStyleSheet(f"font-size: 13px; font-weight: 600; color: {c['text']};")
-        self.hint.setStyleSheet(f"font-size: 11px; color: {c['text_muted']};")
+        self.hint.setStyleSheet(f"font-size: 11px; color: {c['text_faint']};")
 
     def set_theme(self, mode: str):
         self._apply_style(mode)
@@ -127,14 +127,14 @@ class PasteZone(QFrame):
         from .theme import PALETTES
         c = PALETTES.get(mode, PALETTES["light"])
         border = c["primary"] if self._hover else c["border_strong"]
-        bg = c["primary_soft"] if self._hover else "transparent"
+        bg = c["primary_soft"] if self._hover else c["panel_alt"]
         self.setStyleSheet(
-            f"#DropZone {{ border: 1.5px dashed {border}; border-radius: 10px;"
+            f"#DropZone {{ border: 1.5px dashed {border}; border-radius: 12px;"
             f" background: {bg}; }}"
         )
-        self.icon.setStyleSheet(f"font-size: 20px; font-weight: 600; color: {c['primary']};")
+        self.icon.setStyleSheet(f"font-size: 22px; font-weight: 600; color: {c['primary']};")
         self.title.setStyleSheet(f"font-size: 13px; font-weight: 600; color: {c['text']};")
-        self.hint.setStyleSheet(f"font-size: 11px; color: {c['text_muted']};")
+        self.hint.setStyleSheet(f"font-size: 11px; color: {c['text_faint']};")
 
     def set_theme(self, mode: str):
         self._apply_style(mode)

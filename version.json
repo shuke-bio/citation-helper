@@ -1,5 +1,5 @@
 {
-  "version": "2.4",
+  "version": "2.5",
   "url": "https://github.com/shuke-bio/citation-helper/releases/latest",
-  "notes": "v2.4：49 个期刊模板，中文核心刊模板按当期真实 PDF 校准，导出 docx 排版与 Word 完全一致。"
+  "notes": "v2.5：支持几十条混合格式参考文献一次粘贴拆条，中文/英文分组排序，中文刊名规则可配置，界面视觉升级。"
 }

@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 
 from .authors import AuthorStyle, format_authors
+from .journaldb import CN_JOURNALS, journal_meta
 from .models import Reference
 
 ITALIC_START, ITALIC_END = "\x01", "\x02"
@@ -31,8 +32,8 @@ TAGS: list[TagDef] = [
     # ---------- 题录 ----------
     T("title", "题目", "题录", hint="文献标题（中文文献取中文题）"),
     T("title_en", "英文题目", "题录", hint="中英文对照期刊常用；中文文献此标签留空"),
-    T("journal", "期刊全称", "题录"),
-    T("journal_abbr", "期刊缩写", "题录", hint="按 ISO-4 标准缩写"),
+    T("journal", "期刊全称", "题录", hint="英文刊用全称；中文期刊固定输出中文全称"),
+    T("journal_abbr", "期刊缩写", "题录", hint="英文刊按 ISO-4 标准缩写；中文期刊仍输出中文全称"),
     T("year", "年份", "题录", hint="如 2023"),
     T("month", "月份", "题录"),
     T("day", "日", "题录"),
@@ -143,11 +144,47 @@ class RenderContext:
     index: int = 1
     total: int = 0
     date_format: str = "iso"
+    cn_journal_abbr: bool = False  # 中文期刊是否允许输出英文缩写
     index_suffix: str = ". "
 
 
 def _get_pages(ref: Reference) -> str:
     return ref.pages
+
+
+def _has_han(s: str) -> bool:
+    return bool(re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]", s or ""))
+
+
+def _cn_journal_name(ref: Reference) -> str:
+    """中文文献的期刊名：始终返回中文全称。
+    journal 已是中文名直接用；若解析得到的是中文刊的英文名，按内置期刊库反查回中文名。"""
+    journal = (ref.journal or "").strip()
+    if _has_han(journal):
+        return journal
+    for cn, meta in CN_JOURNALS.items():
+        if (meta.get("en") or "").lower() == journal.lower() and journal:
+            return cn
+    return journal
+
+
+def _journal_name(ref: Reference, tag_id: str, cn_abbr: bool = False) -> str:
+    """中文文献默认输出中文全称（全称/缩写标签都一样）；
+    勾选「中文刊名用英文缩写」后，中文文献在「期刊缩写」标签下输出英文缩写，
+    库里没有英文缩写的刊名仍回退中文全称。英文文献按标签输出全称或 ISO-4 缩写。"""
+    is_cn = ref.language == "zh" or _has_han(ref.title) or _has_han(ref.journal)
+    if is_cn:
+        cn_name = _cn_journal_name(ref)
+        if cn_abbr and tag_id == "journal_abbr":
+            abbr = journal_meta(cn_name or ref.journal).get("abbr", "")
+            if abbr and not _has_han(abbr):
+                return abbr
+            if ref.journal_abbr and not _has_han(ref.journal_abbr):
+                return ref.journal_abbr
+        return cn_name
+    if tag_id == "journal":
+        return ref.journal
+    return ref.journal_abbr or ref.journal
 
 
 def render_tag(tag_id: str, ref: Reference, ctx: RenderContext,
@@ -189,10 +226,8 @@ def render_tag(tag_id: str, ref: Reference, ctx: RenderContext,
     if tag_id == "title_en":
         # 中文文献没有英文题名时退回中文题名，避免整条没题名
         return ref.title_en or ref.title
-    if tag_id == "journal":
-        return ref.journal
-    if tag_id == "journal_abbr":
-        return ref.journal_abbr or ref.journal
+    if tag_id in ("journal", "journal_abbr"):
+        return _journal_name(ref, tag_id, ctx.cn_journal_abbr)
     if tag_id == "year":
         return ref.year
     if tag_id == "month":
