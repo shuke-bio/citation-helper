@@ -1,5 +1,8 @@
 {
-  "version": "2.6",
-  "url": "https://github.com/shuke-bio/citation-helper/releases/latest",
-  "notes": "v2.6：修复「作者（前 3 位）」等固定作者数量标签在 4–10 位作者文献上未截断的问题，严格只保留前 N 位并补 et al./等。"
+  "version": "2.7",
+  "url": "https://github.com/shuke-bio/citation-helper/releases/tag/v2.7",
+  "download_url": "https://github.com/shuke-bio/citation-helper/releases/download/v2.7/citation-helper_v2.7_win64.zip",
+  "sha256": "C0C4A792297CA11AAE7513517B40346AD1EDC56F6B57100648C8B84D97586D89",
+  "size": 62548713,
+  "notes": "v2.7：关于窗口「检查更新」支持发现新版后一键自动下载、SHA256 校验、替换并重启；旧版 v2.5/v2.6 需手动下载一次 v2.7。"
 }
