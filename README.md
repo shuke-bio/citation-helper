@@ -13,21 +13,21 @@ Windows 10 / 11 64 位 · 免安装 · 全本地解析 · 免费使用
 | 方式 | 链接 |
 |---|---|
 | 在线下载页 | [shuke-bio.github.io/citation-helper](https://shuke-bio.github.io/citation-helper/) |
-| 最新版压缩包（直链） | [citation-helper_v2.6_win64.zip](https://github.com/shuke-bio/citation-helper/releases/latest/download/citation-helper_v2.6_win64.zip) |
+| 最新版压缩包（直链） | [citation-helper_v2.7_win64.zip](https://github.com/shuke-bio/citation-helper/releases/latest/download/citation-helper_v2.7_win64.zip) |
 | 全部版本 | [Releases](https://github.com/shuke-bio/citation-helper/releases) |
 
-**v2.6 · 59.6 MB · ZIP 已包含全部运行库**
+**v2.7 · 59.7 MB · ZIP 已包含全部运行库**
 
 SHA256（大写）:
 
 ```
-AA68A634AC1D8A167533771829D78EB3038A87E5A0E4D3C5B51ABE1AFFB70454
+C0C4A792297CA11AAE7513517B40346AD1EDC56F6B57100648C8B84D97586D89
 ```
 
 校验方法（在 ZIP 所在目录打开 PowerShell）：
 
 ```powershell
-Get-FileHash .\citation-helper_v2.6_win64.zip -Algorithm SHA256
+Get-FileHash .\citation-helper_v2.7_win64.zip -Algorithm SHA256
 ```
 
 ### 使用
@@ -107,13 +107,15 @@ pwsh -ExecutionPolicy Bypass -File tools\slim_dist.ps1
 
 ## 检查更新
 
-「检查更新」读取 `data/update.json` 里的 `update_url`，该地址需返回：
+「检查更新」读取 `data/update.json` 里的 `update_url`。若返回的新版本号高于当前版本且含下载地址，程序会自动下载安装包、按 `sha256`/`size` 校验、替换程序目录并重启；失败时按钮会变为「重试下载」。更新源需返回：
 
 ```json
-{"version": "2.6", "url": "https://.../releases/latest", "notes": "更新说明"}
+{"version": "2.7", "url": "https://.../releases/tag/v2.7", "download_url": "https://.../citation-helper_v2.7_win64.zip", "sha256": "...", "size": 62548713, "notes": "更新说明"}
 ```
 
-`version.json` 已放在仓库根目录，可按需挂到任意可访问的静态地址（GitHub Pages、jsDelivr、自有服务器）。默认留空，不联网。
+若只有 `version`/`url`（无 `download_url`/`zip_url`），则回退为显示「打开发布页」。v2.5/v2.6 没有下载器，需手动下载一次 v2.7，之后才能使用应用内一键自动更新。
+
+`version.json` 已放在仓库根目录，可按需挂到任意可访问的静态地址（GitHub Pages、jsDelivr、自有服务器）。
 
 ---
 
