@@ -13,21 +13,21 @@ Windows 10 / 11 64 位 · 免安装 · 全本地解析 · 免费使用
 | 方式 | 链接 |
 |---|---|
 | 在线下载页 | [shuke-bio.github.io/citation-helper](https://shuke-bio.github.io/citation-helper/) |
-| 最新版压缩包（直链） | [citation-helper_v2.5_win64.zip](https://github.com/shuke-bio/citation-helper/releases/latest/download/citation-helper_v2.5_win64.zip) |
+| 最新版压缩包（直链） | [citation-helper_v2.6_win64.zip](https://github.com/shuke-bio/citation-helper/releases/latest/download/citation-helper_v2.6_win64.zip) |
 | 全部版本 | [Releases](https://github.com/shuke-bio/citation-helper/releases) |
 
-**v2.5 · 71.0 MB · ZIP 已包含全部运行库**
+**v2.6 · 59.6 MB · ZIP 已包含全部运行库**
 
 SHA256（大写）:
 
 ```
-42E1DD9283FBFF8D9A81E65DE6B204F66E603183251A0480FF1D09A9CE4B4BEB
+AA68A634AC1D8A167533771829D78EB3038A87E5A0E4D3C5B51ABE1AFFB70454
 ```
 
 校验方法（在 ZIP 所在目录打开 PowerShell）：
 
 ```powershell
-Get-FileHash .\citation-helper_v2.5_win64.zip -Algorithm SHA256
+Get-FileHash .\citation-helper_v2.6_win64.zip -Algorithm SHA256
 ```
 
 ### 使用
@@ -47,6 +47,7 @@ Windows 可能提示「SmartScreen 无法扫描」——未购买代码签名证
 - **自动取字段**：先从 PDF 文本里定位 DOI，再走 Crossref 换权威元数据（题名、全部作者、年份、卷期页、文章号、DOI）；断网时退回本地解析。
 - **实时预览**：选完格式立刻看到最终效果，改标签顺序同步刷新。
 - **标签自由编排**：题名、作者、年份、年月日、刊名、刊名缩写、卷、期、卷(期)、页码、起始页、终止页、文章号、DOI、出版者、出版地，以及逗号/句点/分号/冒号/括号/连字符/斜杠、`et al.`、`等` 等标点标签，拖拽调序。
+- **作者数量严格截断**：选「作者（前 3 位）/前 N 位/前 10 位」时，超过 N 位一律只保留前 N 位并补 `et al.` / `等`，不会被期刊默认阈值放行成全部作者。
 - **字段互斥去重**：同一字段在序列中只保留一个，同义标签（题目/英文题目、期刊全称/缩写、年份/年月日、卷号/卷(期)、页码/起始页/终止页、作者全部/前 3 位/前 10 位/前 N 位/第一作者/通讯作者）自动互斥替换。
 - **中文期刊**：内置《遗传》《作物学报》《植物遗传资源学报》《生物技术通报》等 11 个中文核心格式，条目可在「校对」里补卷期页。
 - **导出**：Word(.docx) 已按宋体 + Times New Roman、悬挂缩进、两端对齐排好；另有纯文本、RTF、HTML；「复制带格式」粘贴保留刊名斜体。
@@ -109,7 +110,7 @@ pwsh -ExecutionPolicy Bypass -File tools\slim_dist.ps1
 「检查更新」读取 `data/update.json` 里的 `update_url`，该地址需返回：
 
 ```json
-{"version": "2.5", "url": "https://.../releases/latest", "notes": "更新说明"}
+{"version": "2.6", "url": "https://.../releases/latest", "notes": "更新说明"}
 ```
 
 `version.json` 已放在仓库根目录，可按需挂到任意可访问的静态地址（GitHub Pages、jsDelivr、自有服务器）。默认留空，不联网。

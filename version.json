@@ -1,5 +1,5 @@
 {
-  "version": "2.5",
+  "version": "2.6",
   "url": "https://github.com/shuke-bio/citation-helper/releases/latest",
-  "notes": "v2.5：支持几十条混合格式参考文献一次粘贴拆条，中文/英文分组排序，中文刊名规则可配置，界面视觉升级。"
+  "notes": "v2.6：修复「作者（前 3 位）」等固定作者数量标签在 4–10 位作者文献上未截断的问题，严格只保留前 N 位并补 et al./等。"
 }

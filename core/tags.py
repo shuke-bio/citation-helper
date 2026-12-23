@@ -55,7 +55,7 @@ TAGS: list[TagDef] = [
     T("authors", "作者（期刊规则）", "作者", hint="按期刊规则输出，超过规定人数自动 et al."),
     T("authors_all", "作者（全部）", "作者", hint="列出全部作者，不用 et al. 截断"),
     T("authors_n", "作者（前 N 位）", "作者", hint="N 可在设置中调整"),
-    T("authors_3", "作者（前 3 位）", "作者"),
+    T("authors_3", "作者（前 3 位）", "作者", hint="固定只列前 3 位，超过 3 位补 et al./等"),
     T("authors_10", "作者（前 10 位）", "作者"),
     T("author_first", "第一作者", "作者"),
     T("author_last", "通讯作者", "作者", hint="无标记时取末位作者"),

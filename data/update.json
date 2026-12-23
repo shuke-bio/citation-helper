@@ -1,4 +1,4 @@
 {
   "update_url": "https://shuke-bio.github.io/citation-helper/update.json",
-  "note": "update_url 指向静态 JSON；返回 {\"version\": \"2.5\", \"url\": \"下载页\", \"notes\": \"更新说明\"}"
+  "note": "update_url 指向静态 JSON；返回 {\"version\": \"2.6\", \"url\": \"下载页\", \"notes\": \"更新说明\"}"
 }

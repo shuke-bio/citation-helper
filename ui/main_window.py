@@ -38,7 +38,7 @@ from .widgets import Card, DropZone, PasteZone
 from .worker import ImportWorker, TextImportWorker
 
 APP_NAME = "文献引用助手"
-APP_VERSION = "2.5"
+APP_VERSION = "2.6"
 
 
 # ---------------------------------------------------------------- delegate

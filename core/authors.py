@@ -128,15 +128,25 @@ def _format_one(a: Author, st: AuthorStyle) -> str:
 
 def format_authors(authors: list[Author], st: AuthorStyle, max_count: int | None = None,
                    index: int = 0) -> str:
-    """按样式输出作者串。index>0 时以该位开始计数（用于「前十位作者」这类选项）。"""
+    """按样式输出作者串。index>0 时以该位开始计数（用于「前十位作者」这类选项）。
+
+    max_count 为 None 时使用期刊规则（st.max_count / min_count / no_et_al_below）；
+    max_count 显式传入时表示用户选择了「前 N 位」固定标签，必须严格只保留前 N 位，
+    不能再被期刊的 no_et_al_below 或 min_count 阈值放行成全部作者。
+    """
     if not authors:
         return ""
-    n = max_count if max_count is not None else st.max_count
+    explicit_limit = max_count is not None
+    n = max_count if explicit_limit else st.max_count
     subset = authors[index:] if index else authors
     truncated = False
     last_author = None
     if n and n > 0:
-        if not (st.no_et_al_below and len(subset) < st.no_et_al_below):
+        if explicit_limit:
+            if len(subset) > n:
+                subset = subset[:n]
+                truncated = True
+        elif not (st.no_et_al_below and len(subset) < st.no_et_al_below):
             trigger = st.min_count or st.no_et_al_below or (n + 1)
             if len(subset) >= trigger:
                 if n < len(subset):
